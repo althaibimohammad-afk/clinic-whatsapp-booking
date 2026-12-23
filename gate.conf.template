@@ -1,0 +1,11 @@
+# Only these two addresses are public. The n8n editor and every other webhook answer 404 here.
+server {
+  listen 80;
+  client_max_body_size 4m;
+  location ~ ^/webhook/(clinic-whatsapp|clinic-lead)$ {
+    proxy_pass ${UPSTREAM};
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Proto https;
+  }
+  location / { return 404; }
+}

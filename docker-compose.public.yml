@@ -1,0 +1,19 @@
+# Public address for WhatsApp. Separate from n8n: stopping it changes nothing else.
+#   start: docker compose -f docker-compose.public.yml up -d
+#   stop:  docker compose -f docker-compose.public.yml down
+name: clinic-public
+services:
+  gate:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    environment:
+      UPSTREAM: ${N8N_URL:-http://host.docker.internal:5678}
+    volumes:
+      - ./gate.conf.template:/etc/nginx/templates/default.conf.template:ro
+  tunnel:
+    image: ngrok/ngrok:3
+    restart: unless-stopped
+    depends_on: [gate]
+    command: ["http", "gate:80", "--url=https://${NGROK_DOMAIN:?Set NGROK_DOMAIN in .env}"]
+    environment:
+      NGROK_AUTHTOKEN: ${NGROK_AUTHTOKEN:?Set NGROK_AUTHTOKEN in .env}

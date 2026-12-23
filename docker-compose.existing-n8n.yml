@@ -1,0 +1,27 @@
+# The clinic database and the clinic pages, for an n8n that already runs in Docker. It does not touch the n8n container.
+name: clinic-db
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: clinic
+      POSTGRES_USER: clinic
+      POSTGRES_PASSWORD: clinic_local_only   # reachable from this computer only
+    ports:
+      - "127.0.0.1:5433:5432"                # n8n reaches it as host.docker.internal:5433
+    volumes:
+      - clinic_db:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro  # runs once, on an empty database
+  desk:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    environment:
+      UPSTREAM: http://host.docker.internal:5678
+    ports:
+      - "127.0.0.1:8090:80"                  # this computer only
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./desk.conf.template:/etc/nginx/templates/default.conf.template:ro
+volumes:
+  clinic_db:

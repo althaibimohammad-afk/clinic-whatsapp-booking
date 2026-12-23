@@ -1,0 +1,40 @@
+# n8n and the database from scratch, on port 5679.
+# Already have n8n in Docker on 5678? Use docker-compose.existing-n8n.yml instead.
+name: clinic-booking
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: clinic
+      POSTGRES_USER: clinic
+      POSTGRES_PASSWORD: clinic_local_only   # not reachable from outside; change it on a server
+    volumes:
+      - clinic_db:/var/lib/postgresql/data
+      - ./db:/docker-entrypoint-initdb.d:ro  # runs once, on an empty database
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:2.44.6
+    restart: unless-stopped
+    depends_on: [postgres]
+    ports: ["127.0.0.1:5679:5678"]
+    environment:
+      GENERIC_TIMEZONE: Asia/Amman
+    volumes:
+      - clinic_n8n:/home/node/.n8n
+      - ./workflows:/import/workflows:ro
+      - ./credentials.template.json:/import/credentials.json:ro
+  desk:
+    image: nginx:1.28-alpine
+    restart: unless-stopped
+    environment:
+      UPSTREAM: http://n8n:5678
+    depends_on:
+      n8n: { condition: service_started, restart: true }
+    ports:
+      - "127.0.0.1:8090:80"                  # this computer only
+    volumes:
+      - ./web:/usr/share/nginx/html:ro
+      - ./desk.conf.template:/etc/nginx/templates/default.conf.template:ro
+volumes:
+  clinic_db:
+  clinic_n8n:
