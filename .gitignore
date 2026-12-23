@@ -1,0 +1,4 @@
+.env
+_to_delete/
+*.zip
+*.log
