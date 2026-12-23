@@ -1,0 +1,75 @@
+{
+  "id": "clinicWf06Errors",
+  "name": "Clinic 06 - Error Handler",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Runs when any workflow fails\nSaves the error and shows it on the staff desk. The same error is announced once every 10 minutes.",
+        "width": 740,
+        "height": 340,
+        "color": 7
+      },
+      "id": "86406f4e-7683-530f-8a3c-d387f444751e",
+      "name": "Note Errors",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -120
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "2e23d661-3dc4-5f7b-83d8-b2b47acbcf25",
+      "name": "On Workflow Error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM log_error($1, $2, $3, $4)",
+        "options": {
+          "queryReplacement": "={{ [$json.workflow?.name ?? null, $json.execution?.lastNodeExecuted ?? null, $json.execution?.error?.message ?? $json.trigger?.error?.message ?? 'unknown', String($json.execution?.id ?? '')] }}"
+        }
+      },
+      "id": "55a18b9a-b6dc-58e7-b260-6d972a9de346",
+      "name": "Save Error",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        40
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "On Workflow Error": {
+      "main": [
+        [
+          {
+            "node": "Save Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Amman"
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -1,0 +1,320 @@
+{
+  "id": "clinicWf03Staff0",
+  "name": "Clinic 04 - Staff Desk",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Behind the staff page\nOne address for the whole page. The database checks the login, then answers or changes data. Only a staff reply goes on to WhatsApp, and it is saved only after WhatsApp accepts it. These runs are not kept in the n8n history, and the page sends a hash, never the password.",
+        "width": 1460,
+        "height": 620,
+        "color": 7
+      },
+      "id": "4f7bd482-c416-5bdc-865e-3651ab4332b4",
+      "name": "Note Desk",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clinic-desk",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "a490063d-1e8f-5743-a6f5-95b6ba66ce20",
+      "name": "Desk Request",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        120
+      ],
+      "webhookId": "a490063d-1e8f-5743-a6f5-95b6ba66ce20"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT desk_api($1::jsonb) AS result",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.body ?? {})] }}"
+        }
+      },
+      "id": "df0180c8-a689-5d18-a4b5-68401eada8be",
+      "name": "Desk Action",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        120
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "724935ff-647a-5806-a371-0af14ebc0737",
+              "leftValue": "={{ $json.result.send?.reply ?? '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a7bb5bdb-e0f9-5b92-be50-d892c0305428",
+      "name": "Is a Reply",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        20
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "send",
+        "phoneNumberId": "={{ $json.result.send.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $json.result.send.to_wa }}",
+        "messageType": "text",
+        "textBody": "={{ $json.result.send.reply }}",
+        "additionalFields": {}
+      },
+      "id": "a6dac2ff-08bd-5b7e-9d69-ad178002a874",
+      "name": "Send to Patient",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        720,
+        20
+      ],
+      "credentials": {
+        "whatsAppApi": {
+          "id": "clinicWhatsApp01",
+          "name": "Clinic WhatsApp Send"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT desk_sent($1::int, $2) AS result",
+        "options": {
+          "queryReplacement": "={{ [$('Desk Action').first().json.result.send.conversation_id, $('Desk Action').first().json.result.send.reply] }}"
+        }
+      },
+      "id": "82ef14ea-0cf5-544b-b68b-44f45c6789cf",
+      "name": "Save Staff Reply",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        -60
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT log_error($1, $2, $3, $4), desk_error(502, 'واتساب ما قبل الرسالة، فما وصلت للمريض. جرّب مرة ثانية أو اتصل فيه.') AS result",
+        "options": {
+          "queryReplacement": "={{ [$workflow.name, 'Send to Patient', String($json.error?.message ?? $json.error ?? 'send failed'), $execution.id] }}"
+        }
+      },
+      "id": "0150afaf-93e7-5530-a6f8-15ac9af49620",
+      "name": "Log Failed Reply",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        120
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "274a2ae0-420c-5831-9114-f3a27ba2c362",
+              "leftValue": "={{ $json.result.send?.reply ? 'send' : 'answer' }}",
+              "rightValue": "answer",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8d9e38c7-49bb-551b-9cb0-01f8c5ded7bd",
+      "name": "Not a Reply",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        480,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.result.body) }}",
+        "options": {
+          "responseCode": "={{ $json.result.code }}"
+        }
+      },
+      "id": "48e7fa4a-d25d-5236-8a24-7ca344c74545",
+      "name": "Answer Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1200,
+        120
+      ]
+    }
+  ],
+  "connections": {
+    "Desk Request": {
+      "main": [
+        [
+          {
+            "node": "Desk Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Desk Action": {
+      "main": [
+        [
+          {
+            "node": "Is a Reply",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Not a Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is a Reply": {
+      "main": [
+        [
+          {
+            "node": "Send to Patient",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Patient": {
+      "main": [
+        [
+          {
+            "node": "Save Staff Reply",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Failed Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Staff Reply": {
+      "main": [
+        [
+          {
+            "node": "Answer Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log Failed Reply": {
+      "main": [
+        [
+          {
+            "node": "Answer Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Not a Reply": {
+      "main": [
+        [
+          {
+            "node": "Answer Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Amman",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "errorWorkflow": "clinicWf06Errors"
+  },
+  "active": false,
+  "pinData": {}
+}

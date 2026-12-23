@@ -1,0 +1,110 @@
+{
+  "id": "clinicWf02Leads0",
+  "name": "Clinic 03 - Website Leads",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Website form to WhatsApp\nThe lead is saved first, then the visitor gets a WhatsApp link with the message already written. The patient starts the chat, so no paid template is needed.",
+        "width": 760,
+        "height": 360,
+        "color": 7
+      },
+      "id": "fb012382-470e-528b-a599-4d64aaaeaecb",
+      "name": "Note Leads",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "clinic-lead",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "37541f0d-17f5-5e25-8d3c-7d9456716d93",
+      "name": "Lead Form",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        40
+      ],
+      "webhookId": "37541f0d-17f5-5e25-8d3c-7d9456716d93"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT submit_lead($1::jsonb) AS result",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.body ?? {})] }}"
+        }
+      },
+      "id": "2eb10bae-a911-56e6-9c59-c11e5d87cd53",
+      "name": "Save Lead",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        40
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.result) }}",
+        "options": {
+          "responseCode": "={{ $json.result.ok ? 200 : 422 }}"
+        }
+      },
+      "id": "c85a9aec-76cd-53ed-ba34-4481acfafb25",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        480,
+        40
+      ]
+    }
+  ],
+  "connections": {
+    "Lead Form": {
+      "main": [
+        [
+          {
+            "node": "Save Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Lead": {
+      "main": [
+        [
+          {
+            "node": "Respond",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Amman",
+    "errorWorkflow": "clinicWf06Errors"
+  },
+  "active": false,
+  "pinData": {}
+}

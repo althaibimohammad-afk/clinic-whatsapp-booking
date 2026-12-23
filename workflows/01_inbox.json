@@ -1,0 +1,423 @@
+{
+  "id": "clinicWf01Inbox0",
+  "name": "Clinic 01 - Inbox",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Once: Meta checks the address\nMeta sends a code word. It must match meta_verify_token in the settings table.",
+        "width": 780,
+        "height": 300,
+        "color": 7
+      },
+      "id": "80bcdb27-3e78-556a-9cdd-89891eb9d059",
+      "name": "Note Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Every message\nOnly requests signed with the app secret are accepted. The message is saved first, then Meta gets its answer, so a failed save is delivered again. Each message is handled in its own run, so one failure never blocks another patient.",
+        "width": 1500,
+        "height": 460,
+        "color": 7
+      },
+      "id": "4bb2a7fb-f457-5a4a-b108-f9500c1844e9",
+      "name": "Note Inbox",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        180,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": [
+          "GET",
+          "POST"
+        ],
+        "path": "clinic-whatsapp",
+        "responseMode": "responseNode",
+        "options": {
+          "rawBody": true
+        },
+        "multipleMethods": true
+      },
+      "id": "06d49289-89d0-50b8-9638-aa13ab76a316",
+      "name": "Meta Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        160
+      ],
+      "webhookId": "06d49289-89d0-50b8-9638-aa13ab76a316"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT cfg('meta_verify_token') = $1 AS ok",
+        "options": {
+          "queryReplacement": "={{ [String($json.query['hub.verify_token'] ?? '')] }}"
+        }
+      },
+      "id": "a7347a0e-f19e-5805-a4e0-bceb9176413c",
+      "name": "Check Code Word",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        -20
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "8ada564a-3061-5b29-b482-3e014c65121d",
+              "leftValue": "={{ String($json.ok) }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7bfa0d92-501b-5afc-883d-9428a1cad2eb",
+      "name": "Code Word Correct",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ String($('Meta Webhook').first().json.query['hub.challenge'] ?? '').replace(/[^0-9A-Za-z_-]/g, '') }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "a3745684-8167-58c5-8ebf-a3bfbc3789c5",
+      "name": "Answer Challenge",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "binaryData": true,
+        "binaryPropertyName": "data",
+        "dataPropertyName": "expected",
+        "encoding": "hex"
+      },
+      "id": "239497b9-060e-5b3c-a689-277f6d920201",
+      "name": "Compute Signature",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        240,
+        360
+      ],
+      "credentials": {
+        "crypto": {
+          "id": "clinicMetaSecret",
+          "name": "Clinic Meta App Secret"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1bb2b7b-9bd9-590f-8a7d-9734f9d80353",
+              "leftValue": "={{ $json.headers['x-hub-signature-256'] ?? '' }}",
+              "rightValue": "=sha256={{ $json.expected }}",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "772935c4-4787-5237-84ad-2415540326d9",
+      "name": "Signature Correct",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        460,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "id": "0f3d3628-daaf-5842-a38b-6583d8e379f7",
+      "name": "Refuse",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT m.* FROM jsonb_path_query($1::jsonb, '$.entry[*].changes[*].value') AS v, intake_message(v) AS m",
+        "options": {
+          "queryReplacement": "={{ [JSON.stringify($json.body)] }}"
+        }
+      },
+      "id": "22fb6696-79ed-5999-b51d-34b61c9e7457",
+      "name": "Save Message",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        700,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      },
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "noData",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "4091c788-b28d-5b00-a995-e9fd472d42cb",
+      "name": "Tell Meta Received",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        940,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "115eef26-4502-5211-afc1-acf0beecd6c4",
+              "leftValue": "={{ $json.route ?? '' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b953ae74-d133-55cf-b2cb-d320befdfdf2",
+      "name": "New Messages Only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "clinicWf07Assist",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "id": "64e82691-b873-55d9-ac4e-bf226f9540ed",
+      "name": "Handle Each Message",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1420,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Meta Webhook": {
+      "main": [
+        [
+          {
+            "node": "Check Code Word",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compute Signature",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Code Word": {
+      "main": [
+        [
+          {
+            "node": "Code Word Correct",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Word Correct": {
+      "main": [
+        [
+          {
+            "node": "Answer Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compute Signature": {
+      "main": [
+        [
+          {
+            "node": "Signature Correct",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Signature Correct": {
+      "main": [
+        [
+          {
+            "node": "Save Message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Refuse",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Message": {
+      "main": [
+        [
+          {
+            "node": "Tell Meta Received",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tell Meta Received": {
+      "main": [
+        [
+          {
+            "node": "New Messages Only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "New Messages Only": {
+      "main": [
+        [
+          {
+            "node": "Handle Each Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Amman",
+    "errorWorkflow": "clinicWf06Errors"
+  },
+  "active": false,
+  "pinData": {}
+}

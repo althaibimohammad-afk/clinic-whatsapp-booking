@@ -1,0 +1,257 @@
+{
+  "id": "clinicWf04Remind",
+  "name": "Clinic 05 - Reminders",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Reminder 24 hours before\nThe database hands out each reminder once. Failed sends are retried up to 3 times. Needs the approved template appointment_reminder (ar).",
+        "width": 1240,
+        "height": 520,
+        "color": 7
+      },
+      "id": "7dc22b2d-95b9-5c06-a6b8-c5c679e74272",
+      "name": "Note Reminders",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -160
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 15
+            }
+          ]
+        }
+      },
+      "id": "35fb3897-1918-5122-ad67-2f6f7c0ab8ca",
+      "name": "Every 15 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM claim_due_reminders()",
+        "options": {}
+      },
+      "id": "463486d5-012a-5709-b872-a319f173f3e7",
+      "name": "Claim Due Reminders",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        240,
+        60
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "986a2a55-a631-5fc5-9fd0-51d77dc52de0",
+      "name": "One at a Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        460,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendTemplate",
+        "phoneNumberId": "={{ $json.phone_number_id }}",
+        "recipientPhoneNumber": "={{ $json.to_wa }}",
+        "template": "={{ $json.template }}",
+        "components": {
+          "component": [
+            {
+              "type": "body",
+              "bodyParameters": {
+                "parameter": [
+                  {
+                    "type": "text",
+                    "text": "={{ $json.patient }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": "={{ $json.service }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": "={{ $json.when_text }}"
+                  },
+                  {
+                    "type": "text",
+                    "text": "={{ $json.doctor }}"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "id": "579596da-cd60-5d77-8872-64b2b236466d",
+      "name": "Send Reminder",
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        700,
+        80
+      ],
+      "credentials": {
+        "whatsAppApi": {
+          "id": "clinicWhatsApp01",
+          "name": "Clinic WhatsApp Send"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT finish_reminder($1::int, NULL)",
+        "options": {
+          "queryReplacement": "={{ [$('One at a Time').first().json.reminder_id] }}"
+        }
+      },
+      "id": "051fd266-a4fb-5919-bd5c-4ff928f50249",
+      "name": "Mark Sent",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT finish_reminder($1::int, $2)",
+        "options": {
+          "queryReplacement": "={{ [$('One at a Time').first().json.reminder_id, String($json.error?.message ?? $json.error ?? 'send failed')] }}"
+        }
+      },
+      "id": "8e81c73d-0af6-54b7-9c52-139721774b9d",
+      "name": "Mark Failed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        960,
+        180
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "clinicPostgres01",
+          "name": "Clinic PostgreSQL"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every 15 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Claim Due Reminders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim Due Reminders": {
+      "main": [
+        [
+          {
+            "node": "One at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a Time": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Send Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Reminder": {
+      "main": [
+        [
+          {
+            "node": "Mark Sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Sent": {
+      "main": [
+        [
+          {
+            "node": "One at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Failed": {
+      "main": [
+        [
+          {
+            "node": "One at a Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Amman",
+    "errorWorkflow": "clinicWf06Errors"
+  },
+  "active": false,
+  "pinData": {}
+}
