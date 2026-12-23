@@ -36,11 +36,57 @@ flowchart LR
   E[06 Error Handler] --> P
 ```
 
+## The six workflows
+
+### 01 Inbox
+
+Receives every WhatsApp message. It refuses anything without Meta's signature, saves the message before confirming it, and drops duplicates.
+
+![01 Inbox](docs/screenshots/01-inbox.png)
+
+### 02 Booking Assistant
+
+The core. It routes the message, lets Gemini read free text, then books, answers or hands over. A number picked from the bot's own list skips the AI.
+
+![02 Booking Assistant](docs/screenshots/02-booking-assistant.png)
+
+### 03 Website Leads
+
+Checks and saves the website form, then returns a WhatsApp link with the message already written.
+
+![03 Website Leads](docs/screenshots/03-website-leads.png)
+
+### 04 Staff Desk
+
+Runs the staff page: login, chats, appointments and numbers. A staff reply is saved only after WhatsApp accepts it.
+
+![04 Staff Desk](docs/screenshots/04-staff-desk.png)
+
+### 05 Reminders
+
+Checks every 15 minutes and sends each reminder once, 24 hours before the appointment. A failed send is tried up to 3 times.
+
+![05 Reminders](docs/screenshots/05-reminders.png)
+
+### 06 Error Handler
+
+When any workflow fails, it saves the error and shows it on the staff desk.
+
+![06 Error Handler](docs/screenshots/06-error-handler.png)
+
+## Screens
+
+| Appointments | Last 7 days |
+|---|---|
+| ![Appointments of the day](docs/screenshots/desk-day.png) | ![Leads, bookings and no-shows](docs/screenshots/desk-report.png) |
+
+| New bookings and waiting chats | Clinic website |
+|---|---|
+| ![Latest events](docs/screenshots/desk-events.png) | ![Website with booking form](docs/screenshots/landing-desktop.png) |
+
 ## Tests
 
 14 of 14 end-to-end tests passed on n8n 2.44.6 and PostgreSQL 16. See [the results](tests/RESULTS.md). Meta and Gemini were simulated there, so those tests prove the logic. The live system has also booked and cancelled an appointment through real WhatsApp and Gemini.
-
-![Booking assistant workflow](docs/screenshots/02-booking-assistant.png)
 
 ## Run it
 
@@ -53,5 +99,5 @@ Works inside an n8n you already run, without changing its settings, or from scra
 | `workflows/` | Six n8n workflows, and `build.py`, which generates them |
 | `db/` | Tables, booking rules, demo data |
 | `web/` | Clinic website with the form, staff desk, privacy page |
-| `docs/` | Setup, [runbook and known limits](docs/RUNBOOK.md), video script |
+| `docs/` | Setup, [runbook and known limits](docs/RUNBOOK.md), screenshots, demo video |
 | `tests/` | Test runner, simulated services, results |
