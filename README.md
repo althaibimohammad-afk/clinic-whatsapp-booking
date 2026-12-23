@@ -2,7 +2,7 @@
 
 Clinics lose patients when WhatsApp messages wait for an answer. This system replies right away, offers real free times, books, reminds the patient, and hands the chat to a person when it should.
 
-![Staff desk](docs/screenshots/desk-chat.png)
+![WhatsApp booking for clinics: a booking chat beside the staff desk](docs/screenshots/cover-en.png)
 
 **[Watch the 65-second demo](docs/video/demo-en.mp4)** ([Arabic captions](docs/video/demo-ar.mp4))
 
@@ -75,6 +75,10 @@ When any workflow fails, it saves the error and shows it on the staff desk.
 ![06 Error Handler](docs/screenshots/06-error-handler.png)
 
 ## Screens
+
+Staff desk, with a medical question handed to a person:
+
+![Staff desk](docs/screenshots/desk-chat.png)
 
 | Appointments | Last 7 days |
 |---|---|
