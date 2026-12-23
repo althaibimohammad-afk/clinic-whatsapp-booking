@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>مكتب العيادة</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'%3E%3Ccircle cx='15' cy='15' r='14' fill='%230f5c50'/%3E%3Ccircle cx='15' cy='15' r='5' fill='%23f6c945'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="desk.css">
+</head>
+<body>
+<main id="login" class="login" hidden>
+  <form id="loginForm" novalidate>
+    <h1 id="loginClinic">مكتب العيادة</h1>
+    <p id="loginHint"></p>
+    <input type="text" name="username" value="staff" autocomplete="username" hidden>
+    <label for="password">كلمة السر</label>
+    <input id="password" type="password" maxlength="72" dir="ltr">
+    <p class="error" id="loginError" role="alert"></p>
+    <button class="btn" type="submit">دخول</button>
+  </form>
+</main>
+
+<div id="app" class="app" hidden>
+  <header class="top">
+    <strong id="clinicName"></strong>
+    <nav aria-label="الأقسام">
+      <button data-view="chats" aria-current="page">المحادثات <span class="count" id="waitingCount" hidden></span></button>
+      <button data-view="day">المواعيد</button>
+      <button data-view="report">آخر 7 أيام</button>
+    </nav>
+    <button class="quiet" id="logout">خروج</button>
+  </header>
+  <p class="offline" id="offline" role="status" hidden>انقطع الاتصال بالنظام. بنحاول نرجّعه...</p>
+
+  <section id="chats" class="chats">
+    <aside class="list" aria-label="قائمة المحادثات"><div id="convList"></div></aside>
+    <div class="thread" id="threadEmpty"><div class="events"><h2>آخر الأحداث</h2><ol id="eventList"></ol></div></div>
+    <div class="thread" id="thread" hidden>
+      <div class="threadHead">
+        <button class="quiet back" id="back" aria-label="رجوع للقائمة">رجوع</button>
+        <div><h2 id="tName"></h2><p id="tSub"></p></div>
+        <button class="btn small" id="toggleBot"></button>
+      </div>
+      <div class="messages" id="messages" tabindex="0" aria-label="الرسائل"></div>
+      <form class="composer" id="composer">
+        <div class="quick" id="quick"></div>
+        <div class="row"><textarea id="reply" rows="2" maxlength="4000" aria-label="ردك على المريض" placeholder="اكتب ردك. بيوصل للمريض على واتساب."></textarea><button class="btn" type="submit" id="send">إرسال</button></div>
+        <p class="error" id="replyError" role="alert"></p>
+      </form>
+    </div>
+    <aside class="info" id="info" aria-label="مواعيد المريض" hidden><h3>مواعيد المريض</h3><ul id="patientAppts"></ul></aside>
+  </section>
+
+  <section id="day" class="page" hidden>
+    <div class="pageHead"><h2 id="dayTitle"></h2><div class="dayNav"><button class="quiet" id="prevDay">اليوم السابق</button><button class="quiet" id="today">اليوم</button><button class="quiet" id="nextDay">اليوم التالي</button></div></div>
+    <p class="error" id="dayError" role="alert"></p>
+    <ol class="appts" id="appts"></ol>
+  </section>
+
+  <section id="report" class="page" hidden></section>
+</div>
+<script src="desk.js"></script>
+</body></html>
